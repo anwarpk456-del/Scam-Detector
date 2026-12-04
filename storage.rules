@@ -1,0 +1,48 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isRealUser() {
+      return signedIn() && request.auth.token.firebase.sign_in_provider != 'anonymous';
+    }
+
+    function isMod() {
+      return signedIn() &&
+        firestore.exists(/databases/(default)/documents/moderators/$(request.auth.uid));
+    }
+
+    function isValidEvidenceFile() {
+      return request.resource != null
+        && request.resource.size <= 5 * 1024 * 1024
+        && request.resource.contentType.matches('image/.*|application/pdf');
+    }
+
+    // evidence/{uid}/{reportDocId}/{filename}
+    match /evidence/{uid}/{reportDocId}/{fileName} {
+      allow read: if signedIn() && (request.auth.uid == uid || isMod());
+      allow create: if isRealUser()
+        && request.auth.uid == uid
+        && fileName.size() <= 120
+        && isValidEvidenceFile();
+      allow update, delete: if false;
+    }
+
+    // trust-docs/{uid}/{profileId}/{filename}
+    match /trust-docs/{uid}/{profileId}/{fileName} {
+      allow read: if signedIn() && (request.auth.uid == uid || isMod());
+      allow create: if isRealUser()
+        && request.auth.uid == uid
+        && fileName.size() <= 120
+        && isValidEvidenceFile();
+      allow update, delete: if false;
+    }
+
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

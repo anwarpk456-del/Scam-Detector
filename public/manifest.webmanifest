@@ -1,0 +1,57 @@
+{
+  "id": "/",
+  "name": "স্ক্যাম চেক (Scam Check — Live Shield 2.0)",
+  "short_name": "স্ক্যাম চেক",
+  "description": "সন্দেহজনক কল, বিকাশ মেসেজ, ফিশিং লিংক, অনলাইন শপ ও এনজিও প্রস্তাব রিয়েল-টাইমে সহজ বাংলায় যাচাই করুন।",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#060A13",
+  "theme_color": "#060A13",
+  "lang": "bn",
+  "categories": ["security", "utilities"],
+  "shortcuts": [
+    {
+      "name": "স্ক্রিনশট এক্স-রে",
+      "short_name": "এক্স-রে",
+      "description": "সন্দেহজনক SMS ও স্ক্রিনশট যাচাই করুন",
+      "url": "/#/message-xray",
+      "icons": [{ "src": "/pwa-192x192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "বিকাশ শিল্ড",
+      "short_name": "বিকাশ",
+      "description": "বিকাশ প্রতারক নম্বর ও SMS যাচাই করুন",
+      "url": "/#/bkash",
+      "icons": [{ "src": "/pwa-192x192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "কলার আইডি শিল্ড",
+      "short_name": "কলার আইডি",
+      "description": "অপরিচিত কল ও স্প্যাম নম্বর যাচাই করুন",
+      "url": "/#/caller-id",
+      "icons": [{ "src": "/pwa-192x192.png", "sizes": "192x192", "type": "image/png" }]
+    }
+  ],
+  "icons": [
+    {
+      "src": "/pwa-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-maskable-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

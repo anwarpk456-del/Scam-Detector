@@ -1,0 +1,6 @@
+{
+  "name": "স্ক্যাম চেক (Scam Check)",
+  "description": "বাংলা-ভাষার AI প্রতারণা ও ইনভেস্টমেন্ট ঝুঁকি যাচাইকারী অ্যাপ — মেসেজ, লিংক, স্ক্রিনশট, চুক্তি ও বিক্রেতা যাচাই করুন ৩০ সেকেন্ডে।",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

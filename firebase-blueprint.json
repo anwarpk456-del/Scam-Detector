@@ -1,0 +1,478 @@
+{
+  "entities": {
+    "Moderator": {
+      "title": "Moderator",
+      "description": "Marker document identifying a moderator UID with role: moderator.",
+      "type": "object",
+      "properties": {
+        "role": {
+          "type": "string",
+          "enum": ["moderator"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["role", "createdAt"]
+    },
+    "UploadedFile": {
+      "title": "UploadedFile",
+      "description": "Automatic encrypted/compressed file storage in Firestore mirroring storage.rules.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "storagePath": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 300
+        },
+        "mimeType": {
+          "type": "string",
+          "enum": ["image/jpeg", "image/png", "image/webp", "application/pdf"]
+        },
+        "dataUrl": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 750000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "storagePath", "mimeType", "dataUrl", "createdAt"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "User profile containing displayName, optional registration metadata (phone, district, profession, primaryMfs), and createdAt.",
+      "type": "object",
+      "properties": {
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "district": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "profession": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "primaryMfs": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["displayName", "createdAt"]
+    },
+    "UserCheckSummary": {
+      "title": "UserCheckSummary",
+      "description": "Summary of a scam check stored under /users/{uid}/checks/{cid}. Never stores raw input text.",
+      "type": "object",
+      "properties": {
+        "mode": {
+          "type": "string",
+          "enum": ["message", "investment", "contract", "seller", "ngo", "insurance", "visa", "loan_app", "text", "screenshot", "link", "phone"]
+        },
+        "verdict": {
+          "type": "string",
+          "enum": ["scam", "suspicious", "low_risk", "unclear"]
+        },
+        "riskScore": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["mode", "verdict", "riskScore", "createdAt"]
+    },
+    "ReportSubmission": {
+      "title": "ReportSubmission",
+      "description": "Private scam report submission created by an authenticated non-anonymous reporter.",
+      "type": "object",
+      "properties": {
+        "reporterId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "category": {
+          "type": "string",
+          "enum": ["investment", "ecommerce", "mfs", "crypto", "job", "ngo", "insurance", "visa", "other"]
+        },
+        "identifierType": {
+          "type": "string",
+          "enum": ["phone", "facebook_page", "wallet", "url", "other"]
+        },
+        "identifierHash": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 100,
+          "pattern": "^[a-zA-Z0-9_\\-.]+$"
+        },
+        "identifierDisplay": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 120
+        },
+        "description": {
+          "type": "string",
+          "minLength": 30,
+          "maxLength": 2000
+        },
+        "evidence": {
+          "type": "array",
+          "description": "Up to 3 evidence references (TrxID, screenshot description, receipt ref)"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "published", "rejected", "held"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "reporterId",
+        "category",
+        "identifierType",
+        "identifierHash",
+        "identifierDisplay",
+        "description",
+        "evidence",
+        "status",
+        "createdAt"
+      ]
+    },
+    "PublicReport": {
+      "title": "PublicReport",
+      "description": "Publicly visible moderated report (stripped of reporterId to protect reporter privacy).",
+      "type": "object",
+      "properties": {
+        "category": {
+          "type": "string",
+          "enum": ["investment", "ecommerce", "mfs", "crypto", "job", "ngo", "insurance", "visa", "other"]
+        },
+        "identifierType": {
+          "type": "string",
+          "enum": ["phone", "facebook_page", "wallet", "url", "other"]
+        },
+        "identifierHash": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 100
+        },
+        "identifierDisplay": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 120
+        },
+        "description": {
+          "type": "string",
+          "minLength": 30,
+          "maxLength": 2000
+        },
+        "publishedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "category",
+        "identifierType",
+        "identifierHash",
+        "identifierDisplay",
+        "description",
+        "publishedAt"
+      ]
+    },
+    "Dispute": {
+      "title": "Dispute",
+      "description": "Accused party counter-statement or appeal against a publicReport.",
+      "type": "object",
+      "properties": {
+        "reportId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "responderContact": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "statement": {
+          "type": "string",
+          "minLength": 20,
+          "maxLength": 2000
+        },
+        "status": {
+          "type": "string",
+          "enum": ["open", "reviewed", "accepted", "rejected", "resolved"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["reportId", "responderContact", "statement", "status", "createdAt"]
+    },
+    "TrustProfile": {
+      "title": "TrustProfile",
+      "description": "Consent-based voluntary verification profile created by an investee.",
+      "type": "object",
+      "properties": {
+        "investeeId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "headline": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "businessName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "status": {
+          "type": "string",
+          "enum": ["draft", "in_review", "verified", "rejected"]
+        },
+        "docs": {
+          "type": "array"
+        },
+        "reviewerNote": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "badgeExpiresAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["investeeId", "headline", "businessName", "status", "docs", "createdAt"]
+    },
+    "VerifiedBadge": {
+      "title": "VerifiedBadge",
+      "description": "Moderator-issued public verification badge retrievable only via direct get (no list).",
+      "type": "object",
+      "properties": {
+        "headline": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "businessName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "docTypes": {
+          "type": "array"
+        },
+        "badgeExpiresAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["verified"]
+        }
+      },
+      "required": ["headline", "businessName", "docTypes", "badgeExpiresAt", "status"]
+    },
+    "ShareLink": {
+      "title": "ShareLink",
+      "description": "Time-limited shareable verification token created by an investee.",
+      "type": "object",
+      "properties": {
+        "profileId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "investeeId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "expiresAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["profileId", "investeeId", "expiresAt", "createdAt"]
+    },
+    "CallerTag": {
+      "title": "CallerTag",
+      "description": "Voluntary community-submitted or business-verified caller name/category keyed by SHA-256 phoneHash (strictly zero NID or private SIM registration data).",
+      "type": "object",
+      "properties": {
+        "phoneHash": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 100,
+          "pattern": "^[a-zA-Z0-9_\\-.]+$"
+        },
+        "phoneMasked": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 40
+        },
+        "callerName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "tagType": {
+          "type": "string",
+          "enum": ["business", "service", "personal_verified", "spam_alert"]
+        },
+        "businessNote": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "submitterId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["phoneHash", "phoneMasked", "callerName", "tagType", "submitterId", "status", "createdAt"]
+    },
+    "CallerVote": {
+      "title": "CallerVote",
+      "description": "Real-time crowd-sourced Scammer / Spammer / Safe consensus vote and optional caller name suggestion keyed by {voterId}_{phoneHash}.",
+      "type": "object",
+      "properties": {
+        "phoneHash": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 100,
+          "pattern": "^[a-zA-Z0-9_\\-.]+$"
+        },
+        "phoneMasked": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 40
+        },
+        "voterId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "voteType": {
+          "type": "string",
+          "enum": ["scammer", "spammer", "safe"]
+        },
+        "suggestedName": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "reasonCategory": {
+          "type": "string",
+          "enum": ["bkash_otp", "fake_care", "telemarketing", "loan_harassment", "delivery_business", "other"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["phoneHash", "phoneMasked", "voterId", "voteType", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/moderators/{uid}": {
+      "schema": { "$ref": "#/entities/Moderator" },
+      "description": "Moderator role lookup collection."
+    },
+    "/users/{uid}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User profiles restricted to owner and moderators."
+    },
+    "/users/{uid}/checks/{cid}": {
+      "schema": { "$ref": "#/entities/UserCheckSummary" },
+      "description": "Owner-only scam check result summaries (no raw input text)."
+    },
+    "/reportSubmissions/{rid}": {
+      "schema": { "$ref": "#/entities/ReportSubmission" },
+      "description": "Private report submissions keyed by {uid}_{identifierHash}."
+    },
+    "/publicReports/{rid}": {
+      "schema": { "$ref": "#/entities/PublicReport" },
+      "description": "Moderator-published scam reports without reporterId."
+    },
+    "/disputes/{did}": {
+      "schema": { "$ref": "#/entities/Dispute" },
+      "description": "Accused party counter-statements linked to publicReports."
+    },
+    "/trustProfiles/{pid}": {
+      "schema": { "$ref": "#/entities/TrustProfile" },
+      "description": "Voluntary consent-based investee verification profiles."
+    },
+    "/verifiedBadges/{pid}": {
+      "schema": { "$ref": "#/entities/VerifiedBadge" },
+      "description": "Moderator-written verified badges accessible by direct get only."
+    },
+    "/shareLinks/{token}": {
+      "schema": { "$ref": "#/entities/ShareLink" },
+      "description": "Expiring share links for investee trust profiles."
+    },
+    "/uploadedFiles/{fid}": {
+      "schema": { "$ref": "#/entities/UploadedFile" },
+      "description": "Automatic file storage in Firestore mirroring storage.rules."
+    },
+    "/callerTags/{tagId}": {
+      "schema": { "$ref": "#/entities/CallerTag" },
+      "description": "Community-contributed or verified caller name registry keyed by SHA-256 phoneHash."
+    },
+    "/callerVotes/{voteId}": {
+      "schema": { "$ref": "#/entities/CallerVote" },
+      "description": "Real-time crowd-sourced Scammer / Spammer / Safe reputation votes keyed by {voterId}_{phoneHash}."
+    }
+  }
+}

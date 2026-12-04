@@ -1,0 +1,406 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 1: Global Safety Net (Default-Deny Catch-All)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-.]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isRealUser() {
+      return signedIn() && request.auth.token.firebase.sign_in_provider != 'anonymous';
+    }
+
+    function isBootstrappedAdmin() {
+      return signedIn() &&
+        request.auth.token.email_verified == true &&
+        (request.auth.token.email == 'anwarPk456@gmail.com' ||
+         request.auth.token.email == 'anwarpk456@gmail.com');
+    }
+
+    function isMod() {
+      return signedIn() && (
+        exists(/databases/$(database)/documents/moderators/$(request.auth.uid)) ||
+        isBootstrappedAdmin()
+      );
+    }
+
+    function onlyKeys(keys) {
+      return request.resource.data.keys().hasOnly(keys);
+    }
+
+    function changed(keys) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys);
+    }
+
+    // Validation Blueprints (Pillar 2: Anti-Update-Gap)
+    function isValidModerator(data) {
+      return data.keys().hasAll(['role', 'createdAt']) &&
+        data.keys().hasOnly(['role', 'createdAt']) &&
+        data.role is string && data.role.size() <= 20 &&
+        data.role == 'moderator' &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidUploadedFile(data) {
+      return data.keys().hasAll(['ownerId', 'storagePath', 'mimeType', 'dataUrl', 'createdAt']) &&
+        data.keys().hasOnly(['ownerId', 'storagePath', 'mimeType', 'dataUrl', 'createdAt']) &&
+        data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+        data.storagePath is string && data.storagePath.size() >= 3 && data.storagePath.size() <= 300 &&
+        data.mimeType is string && data.mimeType.size() <= 60 &&
+        (data.mimeType in ['image/jpeg', 'image/png', 'image/webp', 'application/pdf']) &&
+        data.dataUrl is string && data.dataUrl.size() >= 10 && data.dataUrl.size() <= 750000 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidUser(data) {
+      return data.keys().hasAll(['displayName', 'createdAt']) &&
+        data.keys().hasOnly(['displayName', 'phone', 'district', 'profession', 'primaryMfs', 'createdAt']) &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
+        (!('phone' in data) || (data.phone is string && data.phone.size() <= 20)) &&
+        (!('district' in data) || (data.district is string && data.district.size() <= 60)) &&
+        (!('profession' in data) || (data.profession is string && data.profession.size() <= 80)) &&
+        (!('primaryMfs' in data) || (data.primaryMfs is string && data.primaryMfs.size() <= 60)) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidCheck(data) {
+      return data.keys().hasAll(['mode', 'verdict', 'riskScore', 'createdAt']) &&
+        data.keys().hasOnly(['mode', 'verdict', 'riskScore', 'createdAt']) &&
+        data.mode is string && data.mode.size() <= 20 &&
+        (data.mode in ['message', 'investment', 'contract', 'seller', 'ngo', 'insurance', 'visa', 'loan_app', 'text', 'screenshot', 'link', 'phone']) &&
+        data.verdict is string && data.verdict.size() <= 20 &&
+        (data.verdict in ['scam', 'suspicious', 'low_risk', 'unclear']) &&
+        data.riskScore is int && data.riskScore >= 0 && data.riskScore <= 100 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidReportSubmission(data) {
+      return data.keys().hasAll([
+          'reporterId', 'category', 'identifierType', 'identifierHash',
+          'identifierDisplay', 'description', 'evidence', 'status', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'reporterId', 'category', 'identifierType', 'identifierHash',
+          'identifierDisplay', 'description', 'evidence', 'status', 'createdAt'
+        ]) &&
+        data.reporterId is string && data.reporterId.size() >= 1 && data.reporterId.size() <= 128 &&
+        data.category is string && data.category.size() <= 20 &&
+        (data.category in ['investment', 'ecommerce', 'mfs', 'crypto', 'job', 'ngo', 'insurance', 'visa', 'other']) &&
+        data.identifierType is string && data.identifierType.size() <= 20 &&
+        (data.identifierType in ['phone', 'facebook_page', 'wallet', 'url', 'other']) &&
+        data.identifierHash is string && data.identifierHash.size() >= 3 && data.identifierHash.size() <= 100 &&
+        data.identifierDisplay is string && data.identifierDisplay.size() >= 3 && data.identifierDisplay.size() <= 120 &&
+        data.description is string && data.description.size() >= 30 && data.description.size() <= 2000 &&
+        data.evidence is list && data.evidence.size() <= 3 &&
+        (data.evidence.size() == 0 || (data.evidence[0] is string && data.evidence[0].size() <= 500)) &&
+        data.status is string && data.status.size() <= 20 &&
+        (data.status in ['pending', 'published', 'rejected', 'held']) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidPublicReport(data) {
+      return data.keys().hasAll([
+          'category', 'identifierType', 'identifierHash', 'identifierDisplay', 'description', 'publishedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'category', 'identifierType', 'identifierHash', 'identifierDisplay', 'description', 'publishedAt'
+        ]) &&
+        data.category is string && data.category.size() <= 20 &&
+        (data.category in ['investment', 'ecommerce', 'mfs', 'crypto', 'job', 'ngo', 'insurance', 'visa', 'other']) &&
+        data.identifierType is string && data.identifierType.size() <= 20 &&
+        (data.identifierType in ['phone', 'facebook_page', 'wallet', 'url', 'other']) &&
+        data.identifierHash is string && data.identifierHash.size() >= 3 && data.identifierHash.size() <= 100 &&
+        data.identifierDisplay is string && data.identifierDisplay.size() >= 3 && data.identifierDisplay.size() <= 120 &&
+        data.description is string && data.description.size() >= 30 && data.description.size() <= 2000 &&
+        data.publishedAt is timestamp;
+    }
+
+    function isValidDispute(data) {
+      return data.keys().hasAll(['reportId', 'responderContact', 'statement', 'status', 'createdAt']) &&
+        data.keys().hasOnly(['reportId', 'responderContact', 'statement', 'status', 'createdAt']) &&
+        data.reportId is string && data.reportId.size() >= 1 && data.reportId.size() <= 128 &&
+        data.responderContact is string && data.responderContact.size() >= 1 && data.responderContact.size() <= 200 &&
+        data.statement is string && data.statement.size() >= 20 && data.statement.size() <= 2000 &&
+        data.status is string && data.status.size() <= 20 &&
+        (data.status in ['open', 'reviewed', 'accepted', 'rejected', 'resolved']) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidTrustProfile(data) {
+      return data.keys().hasAll(['investeeId', 'headline', 'businessName', 'status', 'docs', 'createdAt']) &&
+        data.keys().hasOnly([
+          'investeeId', 'headline', 'businessName', 'status', 'docs',
+          'reviewerNote', 'badgeExpiresAt', 'createdAt'
+        ]) &&
+        data.investeeId is string && data.investeeId.size() >= 1 && data.investeeId.size() <= 128 &&
+        data.headline is string && data.headline.size() >= 1 && data.headline.size() <= 200 &&
+        data.businessName is string && data.businessName.size() >= 1 && data.businessName.size() <= 120 &&
+        data.status is string && data.status.size() <= 20 &&
+        (data.status in ['draft', 'in_review', 'verified', 'rejected']) &&
+        data.docs is list && data.docs.size() <= 10 &&
+        (data.docs.size() == 0 || data.docs[0] is map || (data.docs[0] is string && data.docs[0].size() <= 500)) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidVerifiedBadge(data) {
+      return data.keys().hasAll(['headline', 'businessName', 'docTypes', 'badgeExpiresAt', 'status']) &&
+        data.keys().hasOnly(['headline', 'businessName', 'docTypes', 'badgeExpiresAt', 'status']) &&
+        data.headline is string && data.headline.size() >= 1 && data.headline.size() <= 200 &&
+        data.businessName is string && data.businessName.size() >= 1 && data.businessName.size() <= 120 &&
+        data.docTypes is list && data.docTypes.size() <= 10 &&
+        (data.docTypes.size() == 0 || (data.docTypes[0] is string && data.docTypes[0].size() <= 60)) &&
+        data.badgeExpiresAt is timestamp &&
+        data.status is string && data.status.size() <= 20 &&
+        data.status == 'verified';
+    }
+
+    function isValidShareLink(data) {
+      return data.keys().hasAll(['profileId', 'investeeId', 'expiresAt', 'createdAt']) &&
+        data.keys().hasOnly(['profileId', 'investeeId', 'expiresAt', 'createdAt']) &&
+        data.profileId is string && data.profileId.size() >= 1 && data.profileId.size() <= 128 &&
+        data.investeeId is string && data.investeeId.size() >= 1 && data.investeeId.size() <= 128 &&
+        data.expiresAt is timestamp &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidCallerTag(data) {
+      return data.keys().hasAll(['phoneHash', 'phoneMasked', 'callerName', 'tagType', 'submitterId', 'status', 'createdAt']) &&
+        data.keys().hasOnly(['phoneHash', 'phoneMasked', 'callerName', 'tagType', 'businessNote', 'submitterId', 'status', 'createdAt']) &&
+        data.phoneHash is string && data.phoneHash.size() >= 10 && data.phoneHash.size() <= 100 &&
+        data.phoneMasked is string && data.phoneMasked.size() >= 4 && data.phoneMasked.size() <= 40 &&
+        data.callerName is string && data.callerName.size() >= 2 && data.callerName.size() <= 80 &&
+        data.tagType is string && data.tagType.size() <= 30 &&
+        (data.tagType in ['business', 'service', 'personal_verified', 'spam_alert']) &&
+        (!('businessNote' in data) || (data.businessNote is string && data.businessNote.size() <= 160)) &&
+        data.submitterId is string && data.submitterId.size() >= 1 && data.submitterId.size() <= 128 &&
+        data.status is string && data.status.size() <= 20 &&
+        data.status == 'active' &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidCallerVote(data) {
+      return data.keys().hasAll(['phoneHash', 'phoneMasked', 'voterId', 'voteType', 'createdAt']) &&
+        data.keys().hasOnly(['phoneHash', 'phoneMasked', 'voterId', 'voteType', 'suggestedName', 'reasonCategory', 'createdAt']) &&
+        data.phoneHash is string && data.phoneHash.size() >= 10 && data.phoneHash.size() <= 100 &&
+        data.phoneMasked is string && data.phoneMasked.size() >= 4 && data.phoneMasked.size() <= 40 &&
+        data.voterId is string && data.voterId.size() >= 1 && data.voterId.size() <= 128 &&
+        data.voteType is string && data.voteType.size() <= 20 &&
+        (data.voteType in ['scammer', 'spammer', 'safe']) &&
+        (!('suggestedName' in data) || (data.suggestedName is string && data.suggestedName.size() <= 80)) &&
+        (!('reasonCategory' in data) || (data.reasonCategory is string && data.reasonCategory.size() <= 30 &&
+          (data.reasonCategory in ['bkash_otp', 'fake_care', 'telemarketing', 'loan_harassment', 'delivery_business', 'other']))) &&
+        data.createdAt is timestamp;
+    }
+
+    match /moderators/{uid} {
+      allow get: if isValidId(uid) && signedIn() && (request.auth.uid == uid || isMod());
+      allow create: if isValidId(uid) && isMod()
+        && isValidModerator(incoming())
+        && onlyKeys(['role', 'createdAt'])
+        && incoming().createdAt == request.time;
+      allow list, update, delete: if false;
+    }
+
+    match /users/{uid} {
+      allow get: if isValidId(uid) && signedIn() && (request.auth.uid == uid || isMod());
+      allow list: if false;
+      allow create: if isValidId(uid) && isRealUser() && request.auth.uid == uid
+        && isValidUser(incoming())
+        && onlyKeys(['displayName', 'phone', 'district', 'profession', 'primaryMfs', 'createdAt'])
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(uid) && isRealUser() && request.auth.uid == uid
+        && isValidUser(incoming())
+        && incoming().createdAt == existing().createdAt
+        && changed(['displayName', 'phone', 'district', 'profession', 'primaryMfs']);
+      allow delete: if isValidId(uid) && signedIn() && request.auth.uid == uid;
+
+      // চেকের শুধু ফলাফল-সারাংশ, কোনো মূল টেক্সট নয়
+      match /checks/{cid} {
+        allow get: if isValidId(uid) && isValidId(cid) && signedIn() && request.auth.uid == uid;
+        allow list: if isValidId(uid) && signedIn() && request.auth.uid == uid;
+        allow create: if isValidId(uid) && isValidId(cid) && signedIn() && request.auth.uid == uid
+          && isValidCheck(incoming())
+          && onlyKeys(['mode', 'verdict', 'riskScore', 'createdAt'])
+          && incoming().createdAt == request.time;
+        allow update, delete: if false;
+      }
+    }
+
+    // প্রাইভেট: রিপোর্টারের জমা দেওয়া রিপোর্ট
+    match /reportSubmissions/{rid} {
+      allow create: if isValidId(rid) && isRealUser()
+        && isValidReportSubmission(incoming())
+        && incoming().reporterId == request.auth.uid
+        && rid == request.auth.uid + '_' + incoming().identifierHash
+        && incoming().status == 'pending'
+        && incoming().createdAt == request.time;
+      allow get: if isValidId(rid) && signedIn() && (existing().reporterId == request.auth.uid || isMod());
+      allow list: if signedIn() && (existing().reporterId == request.auth.uid || isMod());
+      allow update: if isValidId(rid) && isMod()
+        && isValidReportSubmission(incoming())
+        && incoming().reporterId == existing().reporterId
+        && incoming().createdAt == existing().createdAt
+        && changed(['status'])
+        && incoming().status in ['published', 'rejected', 'held'];
+      allow delete: if false;
+    }
+
+    // পাবলিক: মডারেটর পাবলিশ করলে এখানে কপি হয় (রিপোর্টার আইডি নেই)
+    match /publicReports/{rid} {
+      allow get: if isValidId(rid) && existing().category in ['investment', 'ecommerce', 'mfs', 'crypto', 'job', 'ngo', 'insurance', 'visa', 'other'];
+      allow list: if existing().category in ['investment', 'ecommerce', 'mfs', 'crypto', 'job', 'ngo', 'insurance', 'visa', 'other'];
+      allow create: if isValidId(rid) && isMod()
+        && isValidPublicReport(incoming())
+        && incoming().publishedAt == request.time;
+      allow update: if isValidId(rid) && isMod()
+        && isValidPublicReport(incoming())
+        && incoming().publishedAt == existing().publishedAt
+        && changed(['category', 'description']);
+      allow delete: if isValidId(rid) && isMod();
+    }
+
+    // অভিযুক্তের জবাব
+    match /disputes/{did} {
+      allow create: if isValidId(did) && signedIn()
+        && isValidDispute(incoming())
+        && onlyKeys(['reportId', 'responderContact', 'statement', 'status', 'createdAt'])
+        && incoming().status == 'open'
+        && incoming().createdAt == request.time
+        && exists(/databases/$(database)/documents/publicReports/$(incoming().reportId));
+      allow get: if isValidId(did) && isMod();
+      allow list: if isMod();
+      allow update: if isValidId(did) && isMod()
+        && isValidDispute(incoming())
+        && incoming().reportId == existing().reportId
+        && incoming().createdAt == existing().createdAt
+        && changed(['status']);
+      allow delete: if false;
+    }
+
+    // ট্রাস্ট প্রোফাইল (স্বেচ্ছা ভেরিফিকেশন)
+    match /trustProfiles/{pid} {
+      allow create: if isValidId(pid) && isRealUser()
+        && isValidTrustProfile(incoming())
+        && incoming().investeeId == request.auth.uid
+        && incoming().status == 'draft'
+        && onlyKeys(['investeeId', 'headline', 'businessName', 'status', 'docs', 'createdAt'])
+        && incoming().createdAt == request.time;
+      allow get: if isValidId(pid) && signedIn() && (existing().investeeId == request.auth.uid || isMod());
+      allow list: if signedIn() && (existing().investeeId == request.auth.uid || isMod());
+      allow update: if isValidId(pid) && isValidTrustProfile(incoming())
+        && incoming().investeeId == existing().investeeId
+        && incoming().createdAt == existing().createdAt
+        && (
+          (isRealUser() && existing().investeeId == request.auth.uid
+            && existing().status in ['draft', 'rejected']
+            && changed(['headline', 'businessName', 'status', 'docs'])
+            && incoming().status in ['draft', 'in_review']) ||
+          (isMod()
+            && changed(['status', 'reviewerNote', 'badgeExpiresAt'])
+            && incoming().status in ['verified', 'rejected'])
+        );
+      allow delete: if isValidId(pid) && signedIn() && (existing().investeeId == request.auth.uid || isMod());
+    }
+
+    // শুধু মডারেটর লেখে; টোকেন জানলে যে কেউ get করতে পারে, list নয়
+    match /verifiedBadges/{pid} {
+      allow get: if isValidId(pid);
+      allow list: if false;
+      allow create: if isValidId(pid) && isMod()
+        && isValidVerifiedBadge(incoming());
+      allow update: if isValidId(pid) && isMod()
+        && isValidVerifiedBadge(incoming())
+        && changed(['headline', 'businessName', 'docTypes', 'badgeExpiresAt', 'status']);
+      allow delete: if isValidId(pid) && isMod();
+    }
+
+    match /shareLinks/{token} {
+      allow get: if isValidId(token) && (
+        existing().expiresAt > request.time ||
+        (signedIn() && existing().investeeId == request.auth.uid)
+      );
+      allow list: if signedIn() && existing().investeeId == request.auth.uid;
+      allow create: if isValidId(token) && isRealUser()
+        && isValidShareLink(incoming())
+        && incoming().investeeId == request.auth.uid
+        && onlyKeys(['profileId', 'investeeId', 'expiresAt', 'createdAt'])
+        && incoming().createdAt == request.time
+        && exists(/databases/$(database)/documents/trustProfiles/$(incoming().profileId));
+      allow update: if false;
+      allow delete: if isValidId(token) && signedIn() && existing().investeeId == request.auth.uid;
+    }
+
+    // ক্লাউড স্টোরেজ ও ফাইল ব্যাকআপ (storage.rules-এর সমতুল্য Firestore স্টোরেজ)
+    match /uploadedFiles/{fid} {
+      allow get: if isValidId(fid) && signedIn() && (existing().ownerId == request.auth.uid || isMod());
+      allow create: if isValidId(fid) && isRealUser()
+        && isValidUploadedFile(incoming())
+        && incoming().ownerId == request.auth.uid
+        && onlyKeys(['ownerId', 'storagePath', 'mimeType', 'dataUrl', 'createdAt'])
+        && incoming().createdAt == request.time;
+      allow list, update, delete: if false;
+    }
+
+    // কলার আইডি কমিউনিটি ও স্বেচ্ছা-ভেরিফায়েড নাম ডিরেক্টরি (শুধুমাত্র phoneHash দিয়ে get, কোনো bulk list নয়)
+    match /callerTags/{tagId} {
+      allow get: if isValidId(tagId) && existing().status == 'active';
+      allow list: if isMod() || (signedIn() && existing().submitterId == request.auth.uid);
+      allow create: if isValidId(tagId) && isRealUser()
+        && isValidCallerTag(incoming())
+        && incoming().phoneHash == tagId
+        && incoming().submitterId == request.auth.uid
+        && incoming().status == 'active'
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(tagId)
+        && isValidCallerTag(incoming())
+        && incoming().phoneHash == existing().phoneHash
+        && incoming().submitterId == existing().submitterId
+        && incoming().createdAt == existing().createdAt
+        && (
+          (isRealUser() && existing().submitterId == request.auth.uid
+            && changed(['callerName', 'tagType', 'businessNote', 'status'])) ||
+          isMod()
+        );
+      allow delete: if isValidId(tagId) && signedIn() && (existing().submitterId == request.auth.uid || isMod());
+    }
+
+    // রিয়েল-টাইম কলার কনসেনসাস ভোট (স্ক্যামার / স্প্যামার / নিরাপদ) — প্রতি ইউজার প্রতি নম্বরে ১টি ভোট
+    match /callerVotes/{voteId} {
+      allow get: if isValidId(voteId) && existing().voteType in ['scammer', 'spammer', 'safe'];
+      allow list: if existing().voteType in ['scammer', 'spammer', 'safe'];
+      allow create: if isValidId(voteId) && isRealUser()
+        && isValidCallerVote(incoming())
+        && incoming().voterId == request.auth.uid
+        && voteId == request.auth.uid + '_' + incoming().phoneHash
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(voteId)
+        && isValidCallerVote(incoming())
+        && incoming().voterId == existing().voterId
+        && incoming().phoneHash == existing().phoneHash
+        && incoming().createdAt == existing().createdAt
+        && (
+          (isRealUser() && existing().voterId == request.auth.uid
+            && changed(['voteType', 'suggestedName', 'reasonCategory'])) ||
+          isMod()
+        );
+      allow delete: if isValidId(voteId) && signedIn() && (existing().voterId == request.auth.uid || isMod());
+    }
+  }
+}
